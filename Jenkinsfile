@@ -1,17 +1,19 @@
-node{
-  def app
+node {
+    def registryProjet = 'registry.gitlab.com/aymanehajry4/jenkins'
+    def IMAGE = "${registryProjet}:version-${env.BUILD_ID}"
+    def img
+
     stage('Clone') {
-      checkout scm
-    }
-    
-    stage('Build image') {
-      app = docker.build("xavki/nginx")
+        git branch: 'master',
+            url: 'https://github.com/aymana-hjr/JenkinsDocker.git'
     }
 
-  stage('Run image') {
-        docker.image('xavki/nginx').withRun('-p 80:80') { c ->
+    stage('Build') {
+        img = docker.build("${IMAGE}", '.')
+    }
 
-            sh 'docker ps'
+    stage('Run') {
+        img.withRun("--name run-${env.BUILD_ID} -p 80:80") { c ->
 
             def ip = sh(
                 script: "docker inspect -f '{{range.NetworkSettings.Networks}}{{.IPAddress}}{{end}}' ${c.id}",
@@ -20,6 +22,13 @@ node{
 
             sh 'sleep 2'
             sh "curl http://${ip}:80"
+        }
+    }
+
+    stage('Push') {
+        docker.withRegistry('https://registry.gitlab.com', 'gitlab-registry') {
+            img.push('latest')
+            img.push("version-${env.BUILD_ID}")
         }
     }
 }
